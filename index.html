@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无名</title>
+<style>
+  :root { --ink:#17231f; --soft:#5d6b65; --line:#d9e0dc; --bg:#f7f9f8; --box:#e9eeeb; --price:#c2370f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; padding:0 20px; }
+  header { padding:40px 0 24px; border-bottom:2px solid var(--ink); }
+  header .wrap { display:flex; flex-wrap:wrap; gap:8px 32px; align-items:baseline; justify-content:space-between; }
+  h1 { margin:0; font-size:34px; line-height:1.25; overflow-wrap:anywhere; }
+  #contact { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .item { display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:32px; padding:32px 0; border-bottom:1px solid var(--line); }
+  .item.noimg { grid-template-columns:minmax(0,1fr); }
+  .main { display:block; width:100%; padding:0; border:0; background:var(--box); cursor:zoom-in; border-radius:4px; overflow:hidden; }
+  .main img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; }
+  .thumbs { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .thumbs button { width:56px; height:56px; padding:0; border:2px solid transparent; border-radius:4px; overflow:hidden; background:var(--box); cursor:pointer; }
+  .thumbs button[aria-pressed=true] { border-color:var(--ink); }
+  .thumbs img { width:100%; height:100%; object-fit:cover; display:block; }
+  h2 { margin:0; font-size:22px; line-height:1.4; overflow-wrap:anywhere; }
+  .price { margin:4px 0 0; color:var(--price); font-size:22px; font-weight:700; overflow-wrap:anywhere; }
+  .desc { margin:12px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; max-width:38em; }
+  .date { margin:16px 0 0; color:var(--soft); font-size:14px; }
+  .sold h2, .sold .price { color:var(--soft); }
+  .sold .price { text-decoration:line-through; }
+  .sold .main img { filter:grayscale(1); opacity:.6; }
+  .tag { display:inline-block; margin-top:8px; padding:0 8px; background:var(--soft); color:#fff; border-radius:3px; font-size:14px; }
+  #msg { padding:72px 0; color:var(--soft); }
+  :focus-visible { outline:3px solid #2673c9; outline-offset:2px; }
+  dialog { padding:0; border:0; background:transparent; max-width:96vw; max-height:96vh; }
+  dialog::backdrop { background:rgba(10,18,15,.88); }
+  dialog img { display:block; max-width:96vw; max-height:88vh; margin:auto; }
+  dialog button { display:block; margin:8px auto 0; padding:6px 20px; font:inherit; border:0; border-radius:4px; background:#fff; color:var(--ink); cursor:pointer; }
+  @media (max-width:680px) {
+    header { padding:24px 0 16px; } h1 { font-size:28px; }
+    .item { grid-template-columns:minmax(0,1fr); gap:16px; padding:24px 0; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1 id="title">无名</h1><p id="contact"></p></div></header>
+<main class="wrap"><p id="msg">正在加载…</p><div id="list"></div></main>
+<dialog id="zoom" aria-label="查看大图"><img alt=""><button type="button">关闭</button></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const zoom = $('zoom');
+zoom.onclick = e => { if (e.target.tagName !== 'IMG') zoom.close(); };
+
+function card(it) {
+  const imgs = it.images || [];
+  const a = el('article', 'item' + (it.sold ? ' sold' : '') + (imgs.length ? '' : ' noimg'));
+  if (imgs.length) {
+    const box = el('div'), main = el('button', 'main'), pic = el('img');
+    main.type = 'button'; main.setAttribute('aria-label', '查看大图：' + it.title);
+    pic.src = imgs[0]; pic.alt = it.title; pic.loading = 'lazy';
+    main.append(pic);
+    main.onclick = () => { const z = zoom.querySelector('img'); z.src = pic.src; z.alt = it.title; zoom.showModal(); };
+    box.append(main);
+    if (imgs.length > 1) {
+      const row = el('div', 'thumbs');
+      imgs.forEach((src, i) => {
+        const b = el('button'), t = el('img');
+        b.type = 'button'; b.setAttribute('aria-label', '第 ' + (i + 1) + ' 张图片'); b.setAttribute('aria-pressed', i === 0);
+        t.src = src; t.alt = ''; t.loading = 'lazy'; b.append(t);
+        b.onclick = () => { pic.src = src; [...row.children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
+        row.append(b);
+      });
+      box.append(row);
+    }
+    a.append(box);
+  }
+  const text = el('div');
+  text.append(el('h2', '', it.title));
+  if (it.price) text.append(el('p', 'price', it.price));
+  if (it.sold) text.append(el('span', 'tag', '已售出'));
+  if (it.desc) text.append(el('p', 'desc', it.desc));
+  text.append(el('p', 'date', new Date(it.date).toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric' })));
+  a.append(text);
+  return a;
+}
+
+fetch('data/items.json?t=' + Date.now(), { cache:'no-store' })
+  .then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(d => {
+    document.title = $('title').textContent = d.site.title || '无名';
+    $('contact').textContent = d.site.contact || '';
+    const items = [...d.items].sort((a, b) => (!!a.sold - !!b.sold) || (b.date - a.date));
+    if (items.length) { $('msg').remove(); $('list').append(...items.map(card)); }
+    else $('msg').textContent = '暂时没有物品，过几天再来看看。';
+  })
+  .catch(() => { $('msg').textContent = '内容没有加载出来，请刷新重试。'; });
+</script>
+</body>
+</html>
