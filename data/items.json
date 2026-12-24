@@ -1,4 +1,7 @@
 {
-  "site": { "title": "无名", "contact": "" },
+  "site": {
+    "title": "",
+    "contact": ""
+  },
   "items": []
 }
